@@ -2,13 +2,13 @@ modmap:
   - name: JP-keys
     remap:
       Alt_R: Muhenkan
-      COMPOSE:
+      COMPOSE: 
         held: Compose
         alone: Henkan
       BackSlash: [Muhenkan, BackSlash]
 
 virtual_modifiers:
-  - Compose
+  - Compose    # COMPOSE を Henkan にしているので、Henkan を疑似修飾キーとして使う
 
 keymap:
   - name: "Compose-as-Ctrl"
@@ -40,4 +40,3 @@ keymap:
       Compose-y: C-y
       Compose-z: C-z
       Compose-Backspace: Delete
-      Compose-Enter: C-Enter

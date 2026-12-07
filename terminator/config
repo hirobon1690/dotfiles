@@ -1,5 +1,5 @@
 [global_config]
-  suppress_multiple_term_dialog = True
+  ask_before_closing = never
 [keybindings]
   broadcast_off = <Alt>n
   broadcast_all = <Alt>b
@@ -22,4 +22,5 @@
     [[[child1]]]
       type = Terminal
       parent = window0
+      profile = default
 [plugins]

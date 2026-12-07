@@ -10,9 +10,15 @@ echo "Installing essential packages..."
 sudo apt update
 sudo apt install -y build-essential git curl wget zsh tmux terminator unzip python3-nautilus flatpak python3-pip python3-venv ffmpeg gh
 wget -qO- https://astral.sh/uv/install.sh | sh
-wget -O ~/.tmux.conf https://raw.githubusercontent.com/hirobon1690/dotfiles/refs/heads/main/.tmux.conf
-mkdir -p ~/.config/terminator
-wget -O ~/.config/terminator/config https://raw.githubusercontent.com/hirobon1690/dotfiles/refs/heads/main/terminator/config
+dotfiles_dir="$HOME/dotfiles"
+if [[ ! -e "$dotfiles_dir" && ! -L "$dotfiles_dir" ]]; then
+    git clone https://github.com/hirobon1690/dotfiles.git "$dotfiles_dir" || exit 1
+fi
+if [[ ! -f "$dotfiles_dir/link-dotfiles.sh" ]]; then
+    echo "Update your dotfiles checkout at $dotfiles_dir before running this installer." >&2
+    exit 1
+fi
+bash "$dotfiles_dir/link-dotfiles.sh" || exit 1
 sudo curl -lo /usr/share/nautilus-python/extensions/open-terminator.py  https://raw.githubusercontent.com/timhughes/nautilus-open-terminator/master/open-terminator.py
 sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
@@ -103,7 +109,6 @@ wget https://github.com/xremap/xremap/releases/download/v0.14.1/xremap-linux-x86
 unzip xremap-linux-x86_64-x11.zip
 sudo mv ./xremap /usr/bin/
 rm ./xremap-linux-x86_64-x11.zip
-wget -O ~/.xremap.yml https://raw.githubusercontent.com/hirobon1690/dotfiles/refs/heads/main/.xremap.yml 
 mkdir -p ~/.config/systemd/user && cat <<'EOF' > ~/.config/systemd/user/xremap.service
 [Unit]
 Description=xremap

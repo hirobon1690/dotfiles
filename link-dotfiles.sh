@@ -41,11 +41,5 @@ link_config() {
 }
 
 link_config tmux/.tmux.conf "$HOME/.tmux.conf"
-for f in tmux-file-dialog tmux-calendar tmux-netinfo tmux-newtab tmux-osicon tmux-bar tmux-windowmenu; do
-    link_config "tmux/$f" "$HOME/.local/bin/$f"
-done
-for f in yazi.toml keymap.toml init.lua theme.toml kanagawa-dragon.tmTheme plugins/dialog.yazi/main.lua; do
-    link_config "tmux/yazi-dialog/$f" "$config_dir/yazi-dialog/$f"
-done
 link_config .xremap.yml "$HOME/.xremap.yml"
 link_config terminator/config "$config_dir/terminator/config"

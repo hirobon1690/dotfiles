@@ -10,7 +10,7 @@ echo "Installing essential packages..."
 sudo apt update
 sudo apt install -y build-essential git curl wget zsh tmux terminator unzip python3-nautilus flatpak python3-pip python3-venv ffmpeg gh libevent-dev libncurses-dev bison pkg-config
 
-# .tmux.conf needs tmux >= 3.7 (clickable close buttons on pane borders).
+# The tmux-conf plugin needs tmux >= 3.7 (clickable close buttons on pane borders).
 # Build it into ~/.local; the apt version stays as a fallback if this fails.
 install_tmux() (
     set -e
@@ -44,6 +44,11 @@ if [[ ! -f "$dotfiles_dir/link-dotfiles.sh" ]]; then
     exit 1
 fi
 bash "$dotfiles_dir/link-dotfiles.sh" || exit 1
+
+# tmux plugins, see tmux/.tmux.conf
+for repo in tmux-plugins/tpm hirobon1690/tmux-conf; do
+    [[ -e "$HOME/.tmux/plugins/${repo#*/}" ]] || git clone "https://github.com/$repo.git" "$HOME/.tmux/plugins/${repo#*/}"
+done
 sudo curl -lo /usr/share/nautilus-python/extensions/open-terminator.py  https://raw.githubusercontent.com/timhughes/nautilus-open-terminator/master/open-terminator.py
 sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 

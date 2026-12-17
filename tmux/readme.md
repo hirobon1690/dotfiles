@@ -1,6 +1,7 @@
 ## tmux
 
 Mouse-friendly tmux: tabs, menus, pane close buttons and a file dialog.
+
 <img width="1642" height="1102" alt="1-main" src="https://github.com/user-attachments/assets/dbd00b73-ee77-4461-9a6e-d620a317f799" />
 
 requirements

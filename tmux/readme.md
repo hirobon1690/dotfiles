@@ -9,7 +9,7 @@ requirements
 
 install
 ```bash
-git clone https://github.com/hirobon1690/dotfiles.git ~/dotfiles
+git clone git@github.com:hirobon1690/dotfiles.git ~/dotfiles
 bash ~/dotfiles/link-dotfiles.sh
 echo 'source ~/dotfiles/tmux/tmux-cd.zsh' >> ~/.zshrc
 ```

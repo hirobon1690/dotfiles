@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# OS logos for the tmux bar (Nerd Font). Only tmux options are set: window names
+# stay as they are, so "tmux send-keys -t <name>" and the like keep working.
+#
+# usage: tmux-osicon host                           logo of this machine
+#        tmux-osicon container <pane> <name>        logo of a container's OS
+#        tmux-osicon ssh <pane> <host> [ssh options]  logo of an SSH host's OS
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/tmux-osicon"
+
+# Printed as "os=<id>". The sed keeps it working when os-release is missing.
+probe='o=$(uname -s); [ -r /etc/os-release ] && o=$(. /etc/os-release; echo "${ID:-linux}")'
+probe_machine='; grep -qi microsoft /proc/version 2>/dev/null && o=wsl; grep -qi "raspberry pi" /proc/device-tree/model 2>/dev/null && o=raspbian'
+probe_end='; echo "os=$o"'
+
+icon_for() { # icon_for <os id> <fallback>
+    case $1 in
+        ubuntu) echo "" ;;
+        debian) echo "" ;;
+        raspbian) echo "" ;;
+        arch) echo "" ;;
+        manjaro) echo "" ;;
+        fedora) echo "" ;;
+        rhel) echo "" ;;
+        centos) echo "" ;;
+        rocky) echo "" ;;
+        almalinux) echo "" ;;
+        opensuse*) echo "" ;;
+        linuxmint) echo "" ;;
+        pop) echo "" ;;
+        kali) echo "" ;;
+        nixos) echo "" ;;
+        alpine) echo "" ;;
+        wsl) echo "" ;;
+        Darwin) echo "" ;;
+        freebsd | FreeBSD) echo "" ;;
+        "") echo "$2" ;;
+        *) [[ $1 == [Ll]inux || $1 =~ ^[a-z] ]] && echo "" || echo "$2" ;;
+    esac
+}
+
+os_in() { sed -n 's/^os=\([A-Za-z0-9._-]*\).*/\1/p' | tail -n 1; }
+
+show() { # show <pane> <option that must still hold value> <value> <icon>
+    [[ $(tmux show-options -pqv -t "$1" "$2" 2> /dev/null) == "$3" ]] && tmux set-option -p -t "$1" @tab_icon "$4"
+}
+
+case $1 in
+    host)
+        tmux set-option -g @host_icon "$(icon_for "$(sh -c "$probe$probe_machine$probe_end" | os_in)" "󰟀")"
+        ;;
+    container)
+        pane=$2 name=$3 tool=docker
+        command -v docker > /dev/null || tool=podman
+        tmux set-option -p -t "$pane" @container "$name"
+        os=$(timeout 5 "$tool" exec "$name" sh -c "$probe$probe_end" 2> /dev/null < /dev/null | os_in)
+        show "$pane" @container "$name" "$(icon_for "$os" "󰡨")"
+        ;;
+    ssh)
+        pane=$2 host=$3
+        shift 3
+        label=${host#*@}
+        tmux set-option -p -t "$pane" @ssh "$label" \; set-option -p -t "$pane" @tab_icon "󰒍"
+        file="$cache/$(printf '%s' "$host $*" | tr -c 'A-Za-z0-9._@-' _)"
+        if [[ -r $file ]]; then
+            show "$pane" @ssh "$label" "$(icon_for "$(< "$file")" "󰒍")"
+            [[ -n $(find "$file" -mtime -30 2> /dev/null) ]] && exit 0
+        fi
+        # Ask once over a second connection, with keys only (it never prompts), and
+        # remember the answer for 30 days. Refused logins are remembered as well.
+        out=$(LC_ALL=C timeout 15 ssh -T -o BatchMode=yes -o ConnectTimeout=8 -o ClearAllForwardings=yes -o ForwardX11=no \
+            "$@" "$host" "$probe$probe_machine$probe_end" 2>&1 < /dev/null)
+        os=$(os_in <<< "$out")
+        if [[ -n $os || $out == *"Permission denied"* ]]; then
+            mkdir -p "$cache" && printf '%s' "$os" > "$file"
+            show "$pane" @ssh "$label" "$(icon_for "$os" "󰒍")"
+        fi
+        ;;
+esac
+exit 0

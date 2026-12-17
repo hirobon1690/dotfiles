@@ -44,4 +44,32 @@ if [[ -n $TMUX && -n $TMUX_PANE && -o interactive ]]; then
     # In the background: otherwise the pane label can get stuck on "tmux".
     tmux set-option -p -t "$TMUX_PANE" @cd_ready 1 \; set-option -g @host_color "$c" &!
   }
+
+  # "ssh host" typed by hand: show the host name and its OS logo on the tab.
+  _tmux_ssh_start() {
+    local -a w=(${(z)3}) opts; local host
+    [[ $w[1] == ssh ]] || return 0
+    shift w
+    while (( $#w )); do
+      case $w[1] in
+        -[plijJFo]) opts+=($w[1] ${(Q)w[2]}); shift w ;;
+        -[BbcDEeIkLmOQRSWw]) shift w ;;
+        -p<->) opts+=($w[1]) ;;
+        -*) ;;
+        *) [[ -n $host ]] && return 0; host=${(Q)w[1]} ;; # a remote command follows: leave it
+      esac
+      (( $#w )) && shift w
+    done
+    [[ $host =~ '^[A-Za-z0-9_.@:-]+$' ]] || return 0
+    _tmux_ssh_on=1
+    ~/.local/bin/tmux-osicon ssh $TMUX_PANE $host $opts &> /dev/null &!
+  }
+  _tmux_ssh_end() {
+    (( ${_tmux_ssh_on:-0} )) || return 0
+    _tmux_ssh_on=0
+    tmux set-option -pu -t "$TMUX_PANE" @ssh \; set-option -pu -t "$TMUX_PANE" @tab_icon
+  }
+  autoload -Uz add-zsh-hook
+  add-zsh-hook preexec _tmux_ssh_start
+  add-zsh-hook precmd _tmux_ssh_end
 fi

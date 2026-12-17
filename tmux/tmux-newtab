@@ -53,7 +53,7 @@ open_tab() { # open_tab <tab name, or empty> <command>
     session=$(tmux display-message -p -c "$client" '#{session_id}')
     [[ -n $1 ]] && name=(-n "$1")
     tmux new-window -a -t "$session:{end}" "${name[@]}" -c "$HOME" \
-        "trap : INT; $2; trap - INT; tmux set-option -pu @container; tmux set-option -w automatic-rename on; exec ${SHELL:-/bin/sh}"
+        "trap : INT; $2; trap - INT; tmux set-option -pu @container \\; set-option -pu @ssh \\; set-option -pu @tab_icon; tmux set-option -w automatic-rename on; exec ${SHELL:-/bin/sh}"
 }
 
 # A new shell inside, not "docker attach": Ctrl-C there can stop the container.
@@ -98,6 +98,7 @@ done
 rm -f "$_TAB_CWD"
 '
     tmux set-option -p -t "$TMUX_PANE" @container "$1" # for splits and the pane label
+    ("$(dirname "$0")/tmux-osicon" container "$TMUX_PANE" "$1" > /dev/null 2>&1 &)
     "$tool" exec -it -e TERM=xterm-256color -e TAB_DIR="${TAB_DIR-}" "$1" sh -c '
         [ -n "$TAB_DIR" ] && cd "$TAB_DIR" 2> /dev/null
         unset TAB_DIR
@@ -121,7 +122,7 @@ split_pane() { # split_pane -h|-v <pane>
 case $mode in
     recent)
         host=$(tmux show-options -gqv "@recent_ssh_$1") # only plain characters, see recent_hosts
-        [[ -n $host ]] && open_tab "" "ssh $host"
+        [[ -n $host ]] && open_tab "" "('$(dirname "$0")/tmux-osicon' ssh \$TMUX_PANE $host > /dev/null 2>&1 &); ssh $host"
         ;;
     container) open_tab "$1" "'$0' enter - $1" ;;
     enter) enter_container "$1" ;;

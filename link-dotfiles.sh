@@ -41,7 +41,7 @@ link_config() {
 }
 
 link_config tmux/.tmux.conf "$HOME/.tmux.conf"
-for f in tmux-file-dialog tmux-calendar tmux-netinfo tmux-newtab; do
+for f in tmux-file-dialog tmux-calendar tmux-netinfo tmux-newtab tmux-osicon; do
     link_config "tmux/$f" "$HOME/.local/bin/$f"
 done
 for f in yazi.toml keymap.toml init.lua theme.toml kanagawa-dragon.tmTheme plugins/dialog.yazi/main.lua; do

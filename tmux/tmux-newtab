@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Right-click menu of the "+" button: new tab, or connect to a recent SSH host.
+# Right-click menu of the "+" button: new tab, connect to a recent SSH host, or
+# open a shell in a running container.
 # usage: tmux-newtab menu <client> <column>
-#        tmux-newtab recent <client> <1-3>    (used by the menu)
+#        tmux-newtab recent <client> <1-3>       (used by the menu)
+#        tmux-newtab container <client> <name>   (used by the menu)
 mode=$1 client=$2
 shift 2
 
@@ -31,18 +33,39 @@ recent_hosts() {
         }'
 }
 
-# New tab that starts ssh directly, so no local prompt or command line is left on
-# the screen. After logging out, or if connecting fails, it becomes a local shell.
-# $1 is safe to put in a command: recent_hosts only lets plain characters through.
-open_ssh() {
-    local session
-    [[ -n $1 ]] || return
+# Names of the running containers. Give up quickly if the daemon does not answer.
+# Only plain names are let through, so they are safe to put in a command.
+containers() {
+    local tool
+    for tool in docker podman; do
+        command -v "$tool" > /dev/null || continue
+        timeout 2 "$tool" ps --format '{{.Names}}' 2> /dev/null | LC_ALL=C grep -E '^[A-Za-z0-9][A-Za-z0-9_.-]*$' | sort
+        return
+    done
+}
+
+# New tab that runs a command directly, so no local prompt or command line is left
+# on the screen. When the command ends or fails, the tab becomes a local shell.
+open_tab() { # open_tab <tab name, or empty> <command>
+    local session name=()
     session=$(tmux display-message -p -c "$client" '#{session_id}')
-    tmux new-window -a -t "$session:{end}" -c "$HOME" "trap : INT; ssh $1; trap - INT; exec ${SHELL:-/bin/sh}"
+    [[ -n $1 ]] && name=(-n "$1")
+    tmux new-window -a -t "$session:{end}" "${name[@]}" -c "$HOME" \
+        "trap : INT; $2; trap - INT; tmux set-option -w automatic-rename on; exec ${SHELL:-/bin/sh}"
+}
+
+open_container() { # a new shell inside, not "docker attach": Ctrl-C there can stop the container
+    local tool=docker
+    command -v docker > /dev/null || tool=podman
+    open_tab "$1" "$tool exec -it -e TERM=xterm-256color $1 sh -c 'command -v bash > /dev/null && exec bash || exec sh'"
 }
 
 case $mode in
-    recent) open_ssh "$(tmux show-options -gqv "@recent_ssh_$1")" ;;
+    recent)
+        host=$(tmux show-options -gqv "@recent_ssh_$1") # only plain characters, see recent_hosts
+        [[ -n $host ]] && open_tab "" "ssh $host"
+        ;;
+    container) open_container "$1" ;;
     menu)
         column=$1
         menu=("New Tab" "" "new-window -a -t ':{end}' -c '##{pane_current_path}'")
@@ -52,6 +75,14 @@ case $mode in
             tmux set-option -g "@recent_ssh_$n" "$line" # kept out of the menu command: no quoting trouble
             menu+=("${line//\#/##}" "" "run-shell -b \"'$0' recent '$client' $n\"")
         done < <(recent_hosts)
+        n=0
+        while IFS= read -r line; do
+            ((n++)) || menu+=("" "-#[nodim,fg=colour245]Connect to Container" "" "")
+            label=$line
+            ((${#label} > 36)) && label=${label:0:35}…
+            menu+=("$label" "" "run-shell -b \"'$0' container '$client' '$line'\"")
+            ((n == 10)) && break # keep the menu on the screen
+        done < <(containers)
         mouse=(-M)
         [[ $(tmux display-message -p '#{>=:#{version},3.5}') == 1 ]] || mouse=()
         exec tmux display-menu -O "${mouse[@]}" -c "$client" -x "$((column > 2 ? column - 2 : 0))" -y S -- "${menu[@]}"

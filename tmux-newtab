@@ -31,12 +31,14 @@ recent_hosts() {
         }'
 }
 
-open_ssh() { # new tab with a normal shell, then type the command for the user
-    local session pane
+# New tab that starts ssh directly, so no local prompt or command line is left on
+# the screen. After logging out, or if connecting fails, it becomes a local shell.
+# $1 is safe to put in a command: recent_hosts only lets plain characters through.
+open_ssh() {
+    local session
+    [[ -n $1 ]] || return
     session=$(tmux display-message -p -c "$client" '#{session_id}')
-    pane=$(tmux new-window -a -t "$session:{end}" -c "$HOME" -P -F '#{pane_id}')
-    tmux send-keys -t "$pane" -l -- "ssh $1"
-    tmux send-keys -t "$pane" Enter
+    tmux new-window -a -t "$session:{end}" -c "$HOME" "trap : INT; ssh $1; trap - INT; exec ${SHELL:-/bin/sh}"
 }
 
 case $mode in

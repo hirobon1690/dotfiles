@@ -8,7 +8,32 @@ fi
 
 echo "Installing essential packages..."
 sudo apt update
-sudo apt install -y build-essential git curl wget zsh tmux terminator unzip python3-nautilus flatpak python3-pip python3-venv ffmpeg gh
+sudo apt install -y build-essential git curl wget zsh tmux terminator unzip python3-nautilus flatpak python3-pip python3-venv ffmpeg gh libevent-dev libncurses-dev bison pkg-config
+
+# .tmux.conf needs tmux >= 3.7 (clickable close buttons on pane borders).
+# Build it into ~/.local; the apt version stays as a fallback if this fails.
+install_tmux() (
+    set -e
+    version="3.7c"
+    sha256="7c60cae9a0e25288e2e24750aafc9e8800fc7fd4555e447e1b29ee4201cfb3bf"
+    if [ "$("$HOME/.local/bin/tmux" -V 2>/dev/null)" = "tmux $version" ]; then
+        echo "tmux $version is already installed."
+        exit 0
+    fi
+    build_dir="$(mktemp -d)"
+    trap 'rm -rf "$build_dir"' EXIT
+    cd "$build_dir"
+    wget -q "https://github.com/tmux/tmux/releases/download/$version/tmux-$version.tar.gz"
+    echo "$sha256  tmux-$version.tar.gz" | sha256sum -c -
+    tar -xzf "tmux-$version.tar.gz"
+    cd "tmux-$version"
+    ./configure --prefix="$HOME/.local"
+    make -j"$(nproc)"
+    make install
+)
+install_tmux </dev/null
+[ "$("$HOME/.local/bin/tmux" -V 2>/dev/null)" = "tmux 3.7c" ] || echo "Failed to build tmux 3.7c; using the apt version." >&2
+
 wget -qO- https://astral.sh/uv/install.sh | sh
 dotfiles_dir="$HOME/dotfiles"
 if [[ ! -e "$dotfiles_dir" && ! -L "$dotfiles_dir" ]]; then
@@ -47,7 +72,7 @@ else
     sudo apt update
     sudo apt install -y google-chrome-stable
 
-    wget https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.zip
+    wget https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.zip
     mkdir JetBrainsMono
     unzip ./JetBrainsMono.zip -d ./JetBrainsMono
     sudo cp ./JetBrainsMono/JetBrainsMonoNerdFont-Regular.ttf /usr/share/fonts/

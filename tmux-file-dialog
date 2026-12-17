@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Open File / Open Folder dialog for the tmux "File" menu (runs in a popup).
+# usage: tmux-file-dialog file|folder <pane-id>
+set -u
+mode=$1 pane=$2
+export PATH="$HOME/.local/bin:$PATH"
+export YAZI_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/yazi-dialog" TMUX_DIALOG=$mode
+
+if ! command -v yazi >/dev/null; then
+    read -rsn1 -p "yazi is not installed. Press any key to close."
+    exit 0
+fi
+
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+export TMUX_DIALOG_OUT=$tmp/chosen
+yazi "$PWD" --chooser-file="$tmp/chosen" --cwd-file="$tmp/cwd" 2>/dev/null
+
+new_tab() { # new_tab <dir> [command...]
+    local dir=$1; shift
+    tmux new-window -a -t "$(tmux display-message -p -t "$pane" '#{session_id}'):{end}" -c "$dir" "$@"
+}
+
+open_file() {
+    local f=$1 kind
+    kind=$(file -Lb --mime "$f")
+    # Text goes to msedit. Anything else goes to the desktop app when there is one.
+    if [[ $kind == *charset=binary* && $kind != inode/x-empty* && -z ${SSH_CONNECTION:-} \
+          && -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]] && command -v xdg-open >/dev/null; then
+        setsid -f xdg-open "$f" >/dev/null 2>&1
+    elif command -v msedit >/dev/null; then
+        new_tab "$(dirname -- "$f")" msedit "$f"
+    else
+        new_tab "$(dirname -- "$f")" "${EDITOR:-nano}" "$f"
+    fi
+}
+
+open_folder() {
+    local dir=$1
+    [[ $dir == "$(tmux display-message -p -t "$pane" '#{pane_current_path}')" ]] && return
+    case $(tmux display-message -p -t "$pane" '#{pane_current_command}') in
+        zsh | bash | fish | sh | dash)
+            [[ $(tmux display-message -p -t "$pane" '#{pane_in_mode}') == 0 ]] || tmux send-keys -t "$pane" -X cancel
+            if [[ $(tmux display-message -p -t "$pane" '#{pane_current_command}#{@cd_ready}') == zsh1 ]]; then
+                # Handled by tmux-cd.zsh: nothing is typed, so no "cd" line shows up.
+                tmux set-option -p -t "$pane" @cd "$dir"
+                tmux send-keys -t "$pane" -l $'\e[5099~'
+            else
+                tmux send-keys -t "$pane" C-u
+                tmux send-keys -t "$pane" -l -- "cd -- ${dir@Q}"
+                tmux send-keys -t "$pane" Enter
+            fi
+            ;;
+        *) new_tab "$dir" ;; # busy (claude, vim, ssh...): do not type into it
+    esac
+}
+
+if [[ $mode == file ]]; then
+    [[ -s $tmp/chosen ]] || exit 0
+    mapfile -t files < "$tmp/chosen"
+    for f in "${files[@]}"; do [[ -f $f ]] && open_file "$f"; done
+else
+    dir=
+    if [[ -s $tmp/chosen ]]; then IFS= read -r dir < "$tmp/chosen" || true
+    elif [[ -s $tmp/cwd ]]; then IFS= read -r -d '' dir < "$tmp/cwd" || true; fi
+    [[ -n $dir && ! -d $dir ]] && dir=$(dirname -- "$dir")
+    [[ -n $dir ]] && open_folder "$dir"
+fi
+exit 0

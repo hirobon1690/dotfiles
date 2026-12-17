@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Right-click menu of the "+" button: new tab, connect to a host, recent hosts.
+# usage: tmux-newtab menu <client> <column>
+#        tmux-newtab recent <client> <1-3>    (used by the menu)
+#        tmux-newtab host <client> <host...>  (used by the menu)
+mode=$1 client=$2
+shift 2
+
+# The last three different hosts from the shell history, newest first. Only what
+# is needed to connect again is kept (port, key, jump host, user), not tunnels
+# or remote commands.
+recent_hosts() {
+    local f
+    for f in "$HOME/.zsh_history" "$HOME/.bash_history"; do
+        [[ -r $f ]] && break
+    done
+    LC_ALL=C grep -aE '^(: [0-9]+:[0-9]+;)? *ssh ' "$f" 2>/dev/null | tail -n 300 | tac |
+        LC_ALL=C awk '{
+            sub(/^: [0-9]+:[0-9]+;/, ""); keep = ""; host = ""
+            for (i = 2; i <= NF; i++) {
+                if ($i ~ /^-[pliJ]$/) { keep = keep " " $i " " $(i + 1); i++ }
+                else if ($i ~ /^-p[0-9]+$/) keep = keep " " $i
+                else if ($i ~ /^-[BbcDEeFIkLmOoPQRSWw]$/) i++
+                else if ($i ~ /^-/) continue
+                else if (host == "") host = $i
+                else if ($i !~ /^[a-zA-Z0-9]/) break
+            }
+            line = host keep
+            if (line ~ /^[A-Za-z0-9_.@:~\/ -]+$/ && host != "" && !seen[line]++) {
+                print line; if (++n == 3) exit
+            }
+        }'
+}
+
+open_ssh() { # new tab with a normal shell, then type the command for the user
+    local session pane
+    session=$(tmux display-message -p -c "$client" '#{session_id}')
+    pane=$(tmux new-window -a -t "$session:{end}" -c "$HOME" -P -F '#{pane_id}')
+    tmux send-keys -t "$pane" -l -- "ssh $1"
+    tmux send-keys -t "$pane" Enter
+}
+
+case $mode in
+    recent) open_ssh "$(tmux show-options -gqv "@recent_ssh_$1")" ;;
+    host) [[ -n $* ]] && open_ssh "$*" ;;
+    menu)
+        column=$1
+        menu=("New Tab" "" "new-window -a -t ':{end}' -c '##{pane_current_path}'"
+            "Connect to Host…" "" "command-prompt -p 'Connect to host:' { run-shell -b \"'$0' host '$client' '%%%'\" }")
+        n=0
+        while IFS= read -r line; do
+            ((n++)) || menu+=("")
+            tmux set-option -g "@recent_ssh_$n" "$line" # kept out of the menu command: no quoting trouble
+            menu+=("${line//\#/##}" "" "run-shell -b \"'$0' recent '$client' $n\"")
+        done < <(recent_hosts)
+        mouse=(-M)
+        [[ $(tmux display-message -p '#{>=:#{version},3.5}') == 1 ]] || mouse=()
+        exec tmux display-menu -O "${mouse[@]}" -c "$client" -T " New Tab " -x "$((column > 2 ? column - 2 : 0))" -y S -- "${menu[@]}"
+        ;;
+esac

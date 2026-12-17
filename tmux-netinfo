@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Network summary (like ipconfig) under the host name in the tmux status bar,
+# drawn as a tmux menu.
+# usage: tmux-netinfo <client> <column>
+client=$1 column=$2
+
+# A leading "-" makes a menu line unselectable; "nodim" keeps it readable.
+# Interface names stay selectable (they just close the menu): tmux 3.7c crashes
+# on "g" when a menu has no selectable line at all.
+menu=()
+row() { [[ -n $2 ]] && menu+=("-#[nodim,fg=colour245]$(printf '%-8s' "$1")#[fg=colour250] ${2//\#/##}" "" ""); }
+
+netmask() {
+    local bits=$1 out= i n
+    for ((i = 0; i < 4; i++)); do
+        n=$((bits > 8 ? 8 : bits)); bits=$((bits - n))
+        out+=${out:+.}$((256 - (1 << (8 - n))))
+    done
+    echo "$out"
+}
+
+dns() { # servers of one interface, else the global ones, else resolv.conf
+    local s
+    s=$(resolvectl dns "$1" 2>/dev/null) && s=${s#*:} && s=${s# }
+    [[ -n $s ]] || { s=$(resolvectl dns 2>/dev/null | sed -n 's/^Global: *//p'); }
+    [[ -n $s ]] || s=$(sed -n 's/^nameserver *//p' /etc/resolv.conf 2>/dev/null | paste -sd' ')
+    echo "$s"
+}
+
+read -r _ _ gateway _ default_if _ <<< "$(ip -4 route show default 2>/dev/null | head -n 1)"
+
+add_interface() {
+    local if=$1 v4 v6 mac
+    v4=$(ip -o -4 addr show dev "$if" up scope global | awk '{print $4; exit}')
+    v6=$(ip -o -6 addr show dev "$if" up scope global -deprecated | awk '{print $4; exit}')
+    [[ -n $v4$v6 ]] || return
+    ((${#menu[@]})) && menu+=("")
+    menu+=("#[bold]$if" "" "")
+    row IPv4 "${v4%/*}"
+    [[ -n $v4 ]] && row Mask "$(netmask "${v4#*/}") (/${v4#*/})"
+    row IPv6 "${v6%/*}"
+    if [[ $if == "$default_if" ]]; then
+        row Gateway "$gateway"
+        row DNS "$(dns "$if")"
+    fi
+    read -r mac 2>/dev/null < "/sys/class/net/$if/address" && row MAC "$mac"
+}
+
+# The interface with the default route first, then the rest except containers.
+[[ -n $default_if ]] && add_interface "$default_if"
+for path in /sys/class/net/*; do
+    name=${path##*/}
+    case $name in lo | docker* | br-* | veth* | virbr* | "$default_if") continue ;; esac
+    add_interface "$name"
+done
+((${#menu[@]})) || menu=("No active network" "" "")
+
+x=$((column > 18 ? column - 18 : 0))
+mouse=(-M) # clicks inside the menu; tmux 3.4 and older do not have this flag
+[[ $(tmux display-message -p '#{>=:#{version},3.5}') == 1 ]] || mouse=()
+exec tmux display-menu -O "${mouse[@]}" -b rounded -c "$client" \
+    -T "#[align=centre] ${HOSTNAME//\#/##} " -x "$x" -y S -- "${menu[@]}"

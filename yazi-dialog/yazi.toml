@@ -1,0 +1,11 @@
+# Used only by the tmux "File" dialogs (tmux-file-dialog), not by plain yazi.
+# Terminal images do not work inside tmux popups, so image previews are off.
+[plugin]
+prepend_preloaders = [
+	{ mime = "{image,video,font}/*", run = "noop" },
+	{ mime = "application/pdf", run = "noop" },
+]
+prepend_previewers = [
+	{ mime = "{image,video,font}/*", run = "file" },
+	{ mime = "application/pdf", run = "file" },
+]

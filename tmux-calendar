@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Calendar under the clock in the tmux status bar, drawn as a tmux menu.
+# Pure bash: the only program it starts is tmux.
+# usage: tmux-calendar <client> <column>
+client=$1 column=$2
+
+printf -v today '%(%Y %-m %-d)T' -1
+read -r y m today <<< "$today"
+
+names=(January February March April May June July
+    August September October November December)
+days=(31 28 31 30 31 30 31 31 30 31 30 31)
+last=${days[m - 1]}
+((m == 2 && (y % 4 == 0 && y % 100 != 0 || y % 400 == 0))) && last=29
+
+# Weekday of the 1st, 0 = Sunday (Sakamoto's method)
+t=(0 3 2 5 0 3 5 1 4 6 2 4)
+yy=$((m < 3 ? y - 1 : y))
+first=$(((yy + yy / 4 - yy / 100 + yy / 400 + t[m - 1] + 1) % 7))
+
+# A leading "-" makes a menu line unselectable; "nodim" keeps it readable.
+# Keep the weekday line selectable (it just closes the menu): tmux 3.7c crashes
+# on "g" when a menu has no selectable line at all.
+menu=("#[fg=colour245]Su Mo Tu We Th Fr Sa" "" "")
+for ((row = 0; row * 7 - first < last; row++)); do
+    line=
+    for ((col = 0; col < 7; col++)); do
+        d=$((row * 7 + col - first + 1))
+        if ((d < 1 || d > last)); then cell="  "; else printf -v cell '%2d' "$d"; fi
+        ((d == today)) && cell="#[fg=colour235,bg=colour250,bold]$cell#[default,nodim]"
+        line+="${line:+ }$cell"
+    done
+    menu+=("-#[nodim]$line" "" "")
+done
+
+x=$((column > 12 ? column - 12 : 0))
+mouse=(-M) # clicks inside the menu; tmux 3.4 and older do not have this flag
+[[ $(tmux display-message -p '#{>=:#{version},3.5}') == 1 ]] || mouse=()
+exec tmux display-menu -O "${mouse[@]}" -b rounded -c "$client" \
+    -T "#[align=centre] ${names[m - 1]} $y " -x "$x" -y S -- "${menu[@]}"

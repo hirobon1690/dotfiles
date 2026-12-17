@@ -43,3 +43,10 @@ link_config() {
 link_config .tmux.conf "$HOME/.tmux.conf"
 link_config .xremap.yml "$HOME/.xremap.yml"
 link_config terminator/config "$config_dir/terminator/config"
+link_config tmux-file-dialog "$HOME/.local/bin/tmux-file-dialog"
+link_config tmux-calendar "$HOME/.local/bin/tmux-calendar"
+link_config tmux-netinfo "$HOME/.local/bin/tmux-netinfo"
+link_config tmux-newtab "$HOME/.local/bin/tmux-newtab"
+for f in yazi.toml keymap.toml init.lua plugins/dialog.yazi/main.lua; do
+    link_config "yazi-dialog/$f" "$config_dir/yazi-dialog/$f"
+done

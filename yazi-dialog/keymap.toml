@@ -1,0 +1,7 @@
+[mgr]
+prepend_keymap = [
+	{ on = "<Enter>", run = "plugin dialog", desc = "Enter the folder / open the file" },
+	{ on = "q", run = "plugin dialog done", desc = "Use this folder (Open Folder) / cancel (Open File)" },
+	{ on = "Q", run = "plugin dialog cancel", desc = "Cancel" },
+	{ on = "<Esc>", run = "plugin dialog cancel", desc = "Cancel" },
+]

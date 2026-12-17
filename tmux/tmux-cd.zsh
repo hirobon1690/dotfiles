@@ -13,5 +13,6 @@ if [[ -n $TMUX && -n $TMUX_PANE && -o interactive ]]; then
   bindkey '\e[5099~' _tmux_cd
   bindkey -M viins '\e[5099~' _tmux_cd 2>/dev/null
   bindkey -M vicmd '\e[5099~' _tmux_cd 2>/dev/null
-  tmux set-option -p -t "$TMUX_PANE" @cd_ready 1
+  # In the background: otherwise the pane label can get stuck on "tmux".
+  tmux set-option -p -t "$TMUX_PANE" @cd_ready 1 &!
 fi

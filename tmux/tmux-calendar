@@ -36,5 +36,6 @@ done
 x=$((column > 12 ? column - 12 : 0))
 mouse=(-M) # clicks inside the menu; tmux 3.4 and older do not have this flag
 [[ $(tmux display-message -p '#{>=:#{version},3.5}') == 1 ]] || mouse=()
-exec tmux display-menu -O "${mouse[@]}" -b rounded -c "$client" \
+# -H: no highlight, since nothing here is meant to be picked
+exec tmux display-menu -O "${mouse[@]}" -H "fg=terminal,bg=terminal" -b rounded -c "$client" \
     -T "#[align=centre] ${names[m - 1]} $y " -x "$x" -y S -- "${menu[@]}"

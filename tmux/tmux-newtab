@@ -50,7 +50,7 @@ containers() {
 # on the screen. When the command ends or fails, the tab becomes a local shell.
 open_tab() { # open_tab <tab name, or empty> <command>
     local session name=()
-    session=$(tmux display-message -p -c "$client" '#{session_id}')
+    session=$(tmux list-clients -f "#{==:#{client_name},$client}" -F '#{session_id}')
     [[ -n $1 ]] && name=(-n "$1")
     tmux new-window -a -t "$session:{end}" "${name[@]}" -c "$HOME" \
         "trap : INT; $2; trap - INT; tmux set-option -pu @container \\; set-option -pu @ssh \\; set-option -pu @tab_icon; tmux set-option -w automatic-rename on; exec ${SHELL:-/bin/sh}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# "Window" menu of the tmux bar: the tabs of this session, then all sessions.
+# "Window" menu of the tmux bar: all sessions, then the tabs of this session.
 # It adapts to the size of the terminal, so it also fits a phone.
 # usage: tmux-windowmenu <client> <column>
 client=$1 column=$2
@@ -20,13 +20,6 @@ menu=()
 head() { menu+=("-#[nodim,fg=colour245]$1" "" ""); }
 room=$((width - 8)) # borders, padding and the mark
 name="#{?#{&&:#{!=:#{@ssh},},#{automatic-rename}},#{@ssh},#{window_name}}"
-head Tabs
-while IFS=$'\t' read -r id active label; do
-    ((active)) && mark="●" || mark=" "
-    menu+=("$mark ${label//\#/##}" "" "switch-client -c '$client' -t '$session:$id'")
-done < <(tmux list-windows -t "$session" -F "#{window_id}"$'\t'"#{window_active}"$'\t'"#{=$room:#{window_index}: #{?@tab_icon,#{@tab_icon} ,}$name}")
-
-menu+=("")
 if [[ -n ${short-} ]]; then
     menu+=("Sessions…" "" "choose-tree -Zs")
 else
@@ -37,7 +30,14 @@ else
         [[ $id == "$session" ]] && mark="●" || mark=" "
         menu+=("$mark ${label//\#/##}" "" "switch-client -c '$client' -t '$id'")
     done < <(tmux list-sessions -F "#{session_id}"$'\t'"#{=$room:$format}")
-    menu+=("" "+ New Session" "" "new-session -c '##{pane_current_path}'")
+    menu+=("+ New Session" "" "new-session -c '##{pane_current_path}'")
 fi
+
+menu+=("")
+head Tabs
+while IFS=$'\t' read -r id active label; do
+    ((active)) && mark="●" || mark=" "
+    menu+=("$mark ${label//\#/##}" "" "switch-client -c '$client' -t '$session:$id'")
+done < <(tmux list-windows -t "$session" -F "#{window_id}"$'\t'"#{window_active}"$'\t'"#{=$room:#{window_index}: #{?@tab_icon,#{@tab_icon} ,}$name}")
 
 exec tmux display-menu -O -M -c "$client" -x "$column" -y S -- "${menu[@]}"

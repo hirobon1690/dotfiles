@@ -4,6 +4,7 @@
 # usage: tmux-newtab menu <client> <column>
 #        tmux-newtab recent <client> <1-3>       (used by the menu)
 #        tmux-newtab container <client> <name>   (used by the menu)
+#        tmux-newtab enter - <name>              (runs in the new tab)
 mode=$1 client=$2
 shift 2
 
@@ -54,10 +55,43 @@ open_tab() { # open_tab <tab name, or empty> <command>
         "trap : INT; $2; trap - INT; tmux set-option -w automatic-rename on; exec ${SHELL:-/bin/sh}"
 }
 
-open_container() { # a new shell inside, not "docker attach": Ctrl-C there can stop the container
-    local tool=docker
+# A new shell inside, not "docker attach": Ctrl-C there can stop the container.
+#
+# Sourcing a script that has "set -e" or "exit" normally ends the shell and
+# throws you out of the container. Here bash is started again in the same folder
+# when that happens. "exit" or Ctrl-D at the prompt still leaves as usual.
+enter_container() {
+    local tool=docker rc loop
     command -v docker > /dev/null || tool=podman
-    open_tab "$1" "$tool exec -it -e TERM=xterm-256color $1 sh -c 'command -v bash > /dev/null && exec bash || exec sh'"
+    # Read by the inner bash after the usual ~/.bashrc. Status 0 = left on purpose.
+    rc='
+[ -r ~/.bashrc ] && . ~/.bashrc
+_tab_ok=
+exit() { [ ${#FUNCNAME[@]} -eq 1 ] && _tab_ok=1 || _tab_ok=0; builtin exit "$@"; }
+_tab_end() {
+    case "$_tab_ok:$-" in 1:*) builtin exit 0 ;; 0:* | *e*) pwd > "$_TAB_CWD" 2> /dev/null; builtin exit 113 ;; esac
+    builtin exit 0
+}
+trap _tab_end EXIT
+_tab_prompt() { local s=$?; set +eu; return $s; } # a sourced script may leave these on
+PROMPT_COMMAND="_tab_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+'
+    loop='
+export _TAB_CWD=/tmp/.tmux-tab.$$
+quick=0
+while :; do
+    start=$SECONDS
+    bash --rcfile <(printf %s "$1") -i && break
+    [ -t 0 ] || break
+    if [ $((SECONDS - start)) -lt 2 ]; then quick=$((quick + 1)); else quick=0; fi
+    [ $quick -ge 3 ] && break # it cannot even start: do not loop forever
+    [ -r "$_TAB_CWD" ] && cd "$(cat "$_TAB_CWD")" 2> /dev/null
+    printf "\033[33m[a script ended the shell; started a new one here]\033[0m\n"
+done
+rm -f "$_TAB_CWD"
+'
+    exec "$tool" exec -it -e TERM=xterm-256color "$1" \
+        sh -c 'command -v bash > /dev/null || exec sh; exec bash -c "$1" tab "$2"' tab "$loop" "$rc"
 }
 
 case $mode in
@@ -65,7 +99,8 @@ case $mode in
         host=$(tmux show-options -gqv "@recent_ssh_$1") # only plain characters, see recent_hosts
         [[ -n $host ]] && open_tab "" "ssh $host"
         ;;
-    container) open_container "$1" ;;
+    container) open_tab "$1" "'$0' enter - $1" ;;
+    enter) enter_container "$1" ;;
     menu)
         column=$1
         menu=("New Tab" "" "new-window -a -t ':{end}' -c '##{pane_current_path}'")

@@ -35,6 +35,8 @@ install_tmux </dev/null
 [ "$("$HOME/.local/bin/tmux" -V 2>/dev/null)" = "tmux 3.7c" ] || echo "Failed to build tmux 3.7c; using the apt version." >&2
 
 wget -qO- https://astral.sh/uv/install.sh | sh
+# nvitop: a graphical nvidia-smi (GPU usage, memory and processes)
+"$HOME/.local/bin/uv" tool install nvitop
 dotfiles_dir="$HOME/dotfiles"
 if [[ ! -e "$dotfiles_dir" && ! -L "$dotfiles_dir" ]]; then
     git clone https://github.com/hirobon1690/dotfiles.git "$dotfiles_dir" || exit 1

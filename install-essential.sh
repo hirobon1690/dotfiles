@@ -37,6 +37,13 @@ install_tmux </dev/null
 wget -qO- https://astral.sh/uv/install.sh | sh
 # nvitop: a graphical nvidia-smi (GPU usage, memory and processes)
 "$HOME/.local/bin/uv" tool install nvitop
+
+curl -fsSL https://claude.ai/install.sh | bash
+curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh
+
+# Hide the login welcome message
+touch "$HOME/.hushlogin"
+
 dotfiles_dir="$HOME/dotfiles"
 if [[ ! -e "$dotfiles_dir" && ! -L "$dotfiles_dir" ]]; then
     git clone https://github.com/hirobon1690/dotfiles.git "$dotfiles_dir" || exit 1
@@ -78,6 +85,9 @@ else
     curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/googlechrom-keyring.gpg
     sudo apt update
     sudo apt install -y google-chrome-stable
+
+    sudo add-apt-repository -y ppa:mkasberg/ghostty-ubuntu
+    sudo apt install -y ghostty
 
     wget https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.zip
     mkdir JetBrainsMono
